@@ -864,14 +864,26 @@ public abstract class AbstractRssReader<C extends Channel, I extends Item> {
             var elementFullPath = getElementFullPath();
 
             if (isChannelPart) {
-                onChannelTags.computeIfPresent(nsTagName, (k, f) -> { f.accept(channel); return f; });
-                onChannelTags.computeIfPresent(getElementFullPath(), (k, f) -> { f.accept(channel); return f; });
+                var onChannelConsumer = onChannelTags.get(nsTagName);
+                if (onChannelConsumer != null) {
+                    onChannelConsumer.accept(channel);
+                }
+                onChannelConsumer = onChannelTags.get(elementFullPath);
+                if (onChannelConsumer != null) {
+                    onChannelConsumer.accept(channel);
+                }
                 // Map channel attributes
                 mapChannelAttributes(nsTagName);
                 mapChannelAttributes(elementFullPath);
             } else if (isItemPart) {
-                onItemTags.computeIfPresent(nsTagName, (k, f) -> { f.accept(item); return f; });
-                onItemTags.computeIfPresent(getElementFullPath(), (k, f) -> { f.accept(item); return f; });
+                var onItemConsumer = onItemTags.get(nsTagName);
+                if (onItemConsumer != null) {
+                    onItemConsumer.accept(item);
+                }
+                onItemConsumer = onItemTags.get(elementFullPath);
+                if (onItemConsumer != null) {
+                    onItemConsumer.accept(item);
+                }
                 // Map item attributes
                 mapItemAttributes(nsTagName);
                 mapItemAttributes(elementFullPath);
@@ -881,20 +893,28 @@ public abstract class AbstractRssReader<C extends Channel, I extends Item> {
         private void mapChannelAttributes(String key) {
             var consumers = channelAttributes.get(key);
             if (consumers != null && channel != null) {
-                consumers.forEach((attributeName, consumer) -> {
-                    var attributeValue = Optional.ofNullable(reader.getAttributeValue(null, attributeName));
-                    attributeValue.ifPresent(v -> consumer.accept(channel, v));
-                });
+                for (var entry : consumers.entrySet()) {
+                    var attributeName = entry.getKey();
+                    var consumer = entry.getValue();
+                    var attributeValue = reader.getAttributeValue(null, attributeName);
+                    if (attributeValue != null) {
+                        consumer.accept(channel, attributeValue);
+                    }
+                }
             }
         }
 
         private void mapItemAttributes(String key) {
             var consumers = itemAttributes.get(key);
             if (consumers != null && item != null) {
-                consumers.forEach((attributeName, consumer) -> {
-                    var attributeValue = Optional.ofNullable(reader.getAttributeValue(null, attributeName));
-                    attributeValue.ifPresent(v -> consumer.accept(item, v));
-                });
+                for (var entry : consumers.entrySet()) {
+                    var attributeName = entry.getKey();
+                    var consumer = entry.getValue();
+                    var attributeValue = reader.getAttributeValue(null, attributeName);
+                    if (attributeValue != null) {
+                        consumer.accept(item, attributeValue);
+                    }
+                }
             }
         }
 
@@ -926,8 +946,14 @@ public abstract class AbstractRssReader<C extends Channel, I extends Item> {
             if (channel == null || text.isEmpty()) {
                 return;
             }
-            channelTags.computeIfPresent(nsTagName, (k, f) -> { f.accept(channel, text); return f; });
-            channelTags.computeIfPresent(elementFullPath, (k, f) -> { f.accept(channel, text); return f; });
+            var consumer = channelTags.get(nsTagName);
+            if (consumer != null) {
+                consumer.accept(channel, text);
+            }
+            consumer = channelTags.get(elementFullPath);
+            if (consumer != null) {
+                consumer.accept(channel, text);
+            }
         }
 
         private void parseItemCharacters(final I item, String nsTagName, String elementFullPath, final String text) {
@@ -936,8 +962,14 @@ public abstract class AbstractRssReader<C extends Channel, I extends Item> {
                 return;
             }
             var textValue = (builder != null) ? builder.toString().trim() : text;
-            itemTags.computeIfPresent(nsTagName, (k, f) -> { f.accept(item, textValue); return f; });
-            itemTags.computeIfPresent(elementFullPath, (k, f) -> { f.accept(item, text); return f; });
+            var consumer = itemTags.get(nsTagName);
+            if (consumer != null) {
+                consumer.accept(item, textValue);
+            }
+            consumer = itemTags.get(elementFullPath);
+            if (consumer != null) {
+                consumer.accept(item, text);
+            }
         }
 
         private String toNsName(String prefix, String name) {
